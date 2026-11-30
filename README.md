@@ -8,9 +8,12 @@ publication-ready figures.
 The physics and mathematics behind the analysis algorithms are described in the
 accompanying paper: <https://arxiv.org/abs/2604.18962>
 
-If you use AngstromPro in published research, please cite the accompanying
-paper. This reference will be updated with the journal citation and DOI after
-publication.
+If you use AngstromPro in published research, please cite:
+
+Huiyu Zhao, Jiahao Yan, Catherine Dawson, Haitao Yang, and Hong-Jun Gao.
+“AngstromPro: A software platform for STM data management, visualization and analysis.”
+*Ultramicroscopy* **289** (2027), 114470.
+[https://doi.org/10.1016/j.ultramic.2026.114470](https://doi.org/10.1016/j.ultramic.2026.114470).
 
 ## Installation
 
