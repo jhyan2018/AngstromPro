@@ -85,7 +85,7 @@ modules and in tests without depending on their display state.</p>
 <li><code>OutputSpec</code> declares result compatibility, especially for simulations.</li>
 <li><code>ParameterSpec</code> declares scalar type, default, range, step, choices, units,
   and description.</li>
-<li><code>AnnotationSpec</code> resolves a named annotation role from the primary input.</li>
+<li><code>AnnotationSpec</code> resolves a named annotation role from a selected input.</li>
 </ul>
 <p>Axis hints inform users and can produce warnings; they do not replace explicit
 validation required by a scientific algorithm.</p>
@@ -125,8 +125,10 @@ list/tuple of workspace-data objects.</p>
 inside the algorithm. In particular, synchronous registry calls do not perform
 all GUI type, dimensionality, or parameter-range checks. Raise a clear
 exception for unsupported inputs; do not open a GUI dialog from the worker.</p>
-<p>Annotation roles are resolved from the first input item's <code>annotations</code>
-dictionary. <code>AnnotationSpec.role</code> selects the stored role, while
+<p>The first input owns annotations by default. Set <code>AnnotationSpec.input_name</code>
+to a declared data input name to read that item's annotations instead.
+The dialog checks the selected owner whenever the user changes an input.
+<code>AnnotationSpec.role</code> selects the stored role, while
 <code>AnnotationSpec.name</code> becomes the key passed to the callable. A selected point
 visible on a canvas is not automatically an annotation; the module must save
 the required role before submission.</p>

@@ -217,6 +217,10 @@ class ImageStackViewer(AGuiModule):
             PrefItem("factor.canvas_wheel_zoom_sensitivity", "Wheel zoom sensitivity", "number",
                      "Canvas mouse-wheel and trackpad zoom multiplier",
                      kwargs={"min": 0.1, "max": 3.0}),
+            PrefItem("lock.data_scale_fixed_main", "Lock Primary color scale", "checkbox",
+                     "Keep both Primary color limits unchanged when switching layers"),
+            PrefItem("lock.data_scale_fixed_slave", "Lock Reference color scale", "checkbox",
+                     "Keep both Reference color limits unchanged when switching layers"),
         ]),
         PrefSection("Canvas", "layout-kanban", [
             PrefItem("canvas.max_canvas_size", "Maximum canvas size", "integer",
@@ -268,6 +272,18 @@ class ImageStackViewer(AGuiModule):
         sync = cfg.get("sync", {})
         for p in panels:
             p.setSyncRtPoint(sync.get("real_time_cursor", False))
+
+        # Apply locks before the scale factors.  This preserves a manually
+        # selected current range when the user enables locking in Preferences.
+        lock = cfg.get("lock", {})
+        panel_main = getattr(self, "_panel_main", None)
+        if panel_main is not None:
+            panel_main.setScaleWidgetDataScaleFixed(
+                lock.get("data_scale_fixed_main", False))
+        panel_aux = getattr(self, "_panel_aux", None)
+        if panel_aux is not None:
+            panel_aux.setScaleWidgetDataScaleFixed(
+                lock.get("data_scale_fixed_slave", False))
 
         # factor (scale widget)
         factor = cfg.get("factor", {})

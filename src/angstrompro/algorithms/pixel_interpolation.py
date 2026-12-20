@@ -40,12 +40,15 @@ class PixelInterpolation:
     pad_method : str
         NumPy ``np.pad`` mode used to extend the source image
         (e.g. ``'constant'``, ``'reflect'``).
+    constant_value : float or complex
+        Padding value in the source dtype, used only in constant mode.
     """
 
     def __init__(self, src_data2D: np.ndarray, src_X_f: np.ndarray,
                  src_Y_f: np.ndarray,
                  interpolate_method: str = 'bilinear',
-                 pad_method: str = 'constant') -> None:
+                 pad_method: str = 'constant', *,
+                 constant_value: float | complex = 0) -> None:
         self.src_data           = src_data2D
         self.src_X_f            = src_X_f
         self.src_Y_f            = src_Y_f
@@ -54,9 +57,9 @@ class PixelInterpolation:
         self.src_data_padded    = None
         self.offset_x           = 0
         self.offset_y           = 0
-        self._pad()
+        self._pad(constant_value)
 
-    def _pad(self) -> None:
+    def _pad(self, constant_value: float | complex) -> None:
         data_size_max = max(self.src_data.shape[-1], self.src_data.shape[-2])
         padding_size  = int((data_size_max - data_size_max % 2) / 2)
 
@@ -76,10 +79,10 @@ class PixelInterpolation:
 
         self.offset_x        = padding_size
         self.offset_y        = padding_size
-        # Constant padding defaults to zero. Its constant_values keyword is not
-        # accepted by reflect/edge/wrap/symmetric padding.
+        # Non-constant modes do not accept the constant_values keyword.
+        options = {"constant_values": constant_value} if self.pad_method == "constant" else {}
         self.src_data_padded = np.pad(
-            self.src_data, padding_size, self.pad_method
+            self.src_data, padding_size, self.pad_method, **options
         )
 
     def dataMapping(self) -> np.ndarray:

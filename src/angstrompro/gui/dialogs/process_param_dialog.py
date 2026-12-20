@@ -147,14 +147,14 @@ class ProcessParamDialog(QtWidgets.QDialog):
                 row_lay.addWidget(dot)
                 row_lay.addWidget(summary)
                 row_lay.addStretch()
-                ann_form.addRow(spec.role + ":", row_widget)
+                label = f"{spec.role} ({spec.input_name})" if spec.input_name else spec.role
+                ann_form.addRow(label + ":", row_widget)
                 self._annotation_status_rows[spec.name] = (
                     spec, dot, summary
                 )
 
-            primary_combo = self._input_combos.get(input_specs[0].name)
-            if primary_combo is not None:
-                primary_combo.currentIndexChanged.connect(
+            for combo in self._input_combos.values():
+                combo.currentIndexChanged.connect(
                     self._refresh_annotation_status
                 )
             self._refresh_annotation_status()
@@ -218,7 +218,7 @@ class ProcessParamDialog(QtWidgets.QDialog):
     # ------------------------------------------------------------------
 
     def _refresh_annotation_status(self, *_args) -> None:
-        """Refresh annotation ownership after the primary input changes."""
+        """Refresh annotation status when any selected owner changes."""
         from angstrompro.core.data.annotation_data import (
             LineData,
             PointSetData,
@@ -226,19 +226,12 @@ class ProcessParamDialog(QtWidgets.QDialog):
         )
 
         input_specs = self._entry.schema.inputs
-        primary_combo = (
-            self._input_combos.get(input_specs[0].name)
-            if input_specs else None
-        )
-        primary_item = (
-            primary_combo.currentData() if primary_combo is not None else None
-        )
+        primary_name = input_specs[0].name if input_specs else ""
         self._ann_all_ok = True
         for spec, dot, summary_label in self._annotation_status_rows.values():
-            annotation = (
-                primary_item.annotations.get(spec.role)
-                if primary_item is not None else None
-            )
+            combo = self._input_combos.get(spec.input_name or primary_name)
+            owner = combo.currentData() if combo is not None else None
+            annotation = owner.annotations.get(spec.role) if owner is not None else None
             if annotation is None:
                 dot.setStyleSheet("color: red; font-size: 14px;")
                 summary_label.setText("missing")

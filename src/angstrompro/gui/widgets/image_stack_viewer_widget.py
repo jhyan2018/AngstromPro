@@ -1046,6 +1046,9 @@ class ImageStackViewerWidget(QtWidgets.QWidget):
             self.uds_variable_dataCopy = np.real(self.uds_variable.data)
         elif idx == 3:
             self.uds_variable_dataCopy = np.imag(self.uds_variable.data)
+        # A different representation can have unrelated units and magnitude.
+        # Initialise it once even when layer-to-layer scale locking is active.
+        self.ui_scale_widget.resetDataScale()
         self.imageLayerChanged()
         self.sendMsgSignalEmit(
             self.msg_type.index('IMAGE_DATA_TYPE_CHANGED'))
@@ -1222,6 +1225,9 @@ class ImageStackViewerWidget(QtWidgets.QWidget):
     def setUdsData(self, usd_variable):
         from angstrompro.core.data.uds_data import is_fft_uds
 
+        # Locks compare layers within one payload.  A newly loaded payload must
+        # establish its own initial range before subsequent layers are frozen.
+        self.ui_scale_widget.resetDataScale()
         self.selected_var_name     = usd_variable.name
         self.uds_variable          = usd_variable
         is_fft = is_fft_uds(usd_variable)

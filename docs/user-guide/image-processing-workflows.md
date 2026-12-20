@@ -23,7 +23,7 @@ in that panel's **Picked Points** list and click its **Remove Point** button.
 
 Every named process below must first be added through **Process → Configure
 Process Menu…**. Launch it from **Process → your configured submenu →
-process name**. Labels such as **Interpolation**, **Padding**, **Pixel ratio**,
+process name**. Labels such as **Interpolation**, **Padding**,
 **σ / a₀**, **Phase unwrap**, **Unwrap method**, and **Layer index** are fields
 inside that process's dialog. Input selectors such as **3D Stack**, **Stack B**,
 and **Displacement field** are in its **Inputs** section. Click **Run** at the
@@ -121,12 +121,13 @@ correction to an unrelated raw grid.
 
 ## Tutorial: register two measurements
 
-**Goal:** align a source topography to a reference using three corresponding
-landmarks, then assess the result.
+**Goal:** align a source topography to a reference using three or more
+corresponding landmarks, then assess the result.
 
-**Input:** two real-valued topographies of the same region with three recognisable,
-non-collinear corresponding features. For this first workflow, use matching
-square pixel grids and matching spatial sampling, with **Pixel ratio = 1**.
+**Input:** two real-valued topographies of the same region with at least three
+recognisable, non-collinear corresponding features. Their image shapes and
+spatial sampling may differ: the source is transformed directly into the
+reference pixel geometry.
 
 ### 1. Set source and reference
 
@@ -141,11 +142,11 @@ square pixel grids and matching spatial sampling, with **Pixel ratio = 1**.
    **Sync pick points** off before picking independent landmarks. **Sync FOV
    zoom** may help navigate matching fields of view.
 
-### 2. Save three landmark pairs
+### 2. Save corresponding landmark pairs
 
 1. Empty both **Picked Points** lists using **Remove Point**.
-2. Right-click three landmarks on Primary, in a deliberate order: 0, 1, 2.
-   Choose features spread across the image, not three points along one line.
+2. Right-click at least three landmarks on Primary, in a deliberate order.
+   Choose features spread across the image, not points along one line.
 3. Pick the corresponding landmarks on Reference in exactly the same order.
 4. Choose **Points → Register → Set Src Points from Primary**, then
    **Points → Register → Set Ref Points from Reference**.
@@ -153,23 +154,43 @@ square pixel grids and matching spatial sampling, with **Pixel ratio = 1**.
    `register_points` and `register_reference_points`.
 
 Both annotations are stored on the source item. If a marker is moved, repeat
-the corresponding **Set** command. The current process uses the first three
-points, so additional markers do not provide a least-squares fit.
+the corresponding **Set** command. The two sets must contain the same number
+of points in the same order. All pairs are used; with more than three pairs,
+the affine transform is fitted by least squares.
 
 ### 3. Run registration
 
 1. Add **Register 2D** to the module's Process menu and run it.
-2. Verify the source under **3D Stack** and check that both annotations are
-   present.
-3. Use **Pixel ratio = 1** for the matching-grid workflow. The parameter means
-   reference pixels divided by source pixels; a different ratio must be based
-   on the actual image sampling, not chosen to improve the appearance.
-4. Review **Interpolation** and **Padding**, then click **Run**.
-5. Double-click the `_rg` result. Wait for its automatic FFT, then reload the
+2. Verify **Source stack (Primary)** and **Target geometry (Reference)**, and
+   check that both annotations are present on the source item.
+3. Review **Interpolation** and **Padding**, then click **Run**. Scale, rotation,
+   shear, and offset are determined from the landmark pairs; no pixel-ratio
+   parameter is required.
+4. Double-click the `_rg` result. Wait for its automatic FFT, then reload the
    original target image into Reference with **Select Variable**.
-6. Compare the landmarks and additional features not used for fitting.
-   Registration applies to every source layer and returns the source's spatial
-   shape; it does not automatically crop away padded regions.
+5. Compare the landmarks and additional features not used for fitting.
+   Registration applies to every source layer. The result keeps the source
+   layer axis but uses the reference row/column shape and spatial axes.
+
+For **Padding**, `constant` (the default) fills the border with zeros. Keep
+this setting for workflows that detect zero borders for trimming. Choose
+`mean` to fill the border with the average of all finite pixels in each
+original Primary layer. Padding still contributes to the displayed standard
+deviation, so a large padded area can reduce it.
+
+The result's `info.registration` field records the source-to-reference pixel
+matrix, landmark count, RMS and maximum residuals in reference pixels, fitted
+principal pixel scales, and reference shape. Three exact landmark pairs have
+an approximately zero residual. With extra or noisy pairs, a nonzero residual
+reports their least-squares disagreement.
+
+To save the overlap for refinement, load the registered image in **Primary**.
+Clear any previous picks and pick two opposite corners inside the overlap,
+leaving room for small alignment changes. Switch **Primary** to the original
+reference image. The corners stay in place because both images share the
+same pixel grid. Choose **Points → Set Interest Region from Primary** to
+save `interest_region` on the reference. You can now delete the preview.
+The original landmark pairs stay on the source.
 
 ### 4. Check agreement with cross-correlation
 
@@ -196,6 +217,7 @@ There is no universal target correlation value. Repeated lattice patterns can
 produce several peaks, and flat or invalid data cannot provide a meaningful
 alignment score.
 
-**If the result is incorrect:** first check landmark order, collinearity,
-source/reference assignment, and pixel sampling. Adjusting display contrast
+**If the result is incorrect:** first check landmark order, equal point counts,
+collinearity, source/reference assignment, and the reported RMS residual.
+Adjusting display contrast
 does not change the fitted transformation or the correlation calculation.
