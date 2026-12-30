@@ -71,6 +71,7 @@ class CurveStackViewerWidget(QtWidgets.QWidget):
 
     extract_requested = Signal(list)   # list[(str, UdsDataStru)]
     errorbars_requested = Signal(str)  # plotted dataset name
+    curve_visibility_changed = Signal()
     cleared           = Signal()        # emitted when Clear All is pressed
 
     def __init__(self, config: dict | None = None, parent=None,
@@ -770,6 +771,10 @@ class CurveStackViewerWidget(QtWidgets.QWidget):
                 self._datasets, self._checked, preserve_manual_view=True)
         self.scene_bus.artists_changed.emit()
 
+    def curve_visibility(self, name: str) -> tuple[bool, ...]:
+        """Return the checked rows in dataset order, or () for a missing dataset."""
+        return tuple(self._checked.get(name, ()))
+
     def add_dataset(self, name: str, uds) -> None:
         from angstrompro.core.data.uds_data import is_fft_uds
 
@@ -815,6 +820,7 @@ class CurveStackViewerWidget(QtWidgets.QWidget):
             self._plot_widget.add_lines(name, entry, self._checked[name])
         self._update_component_control()
         self.scene_bus.artists_changed.emit()
+        self.curve_visibility_changed.emit()
 
     def remove_dataset(self, name: str) -> None:
         self._datasets.pop(name, None)
@@ -829,6 +835,7 @@ class CurveStackViewerWidget(QtWidgets.QWidget):
             self._plot_widget.remove_lines(name)
         self._update_component_control()
         self.scene_bus.artists_changed.emit()
+        self.curve_visibility_changed.emit()
 
     def clear(self) -> None:
         self._datasets.clear()
@@ -841,6 +848,7 @@ class CurveStackViewerWidget(QtWidgets.QWidget):
         for w in self._plot_widgets.values():
             w.clear()
         self.view_context.set_selected_key(None)
+        self.curve_visibility_changed.emit()
 
     def _on_clear_all(self) -> None:
         self.clear()
@@ -1353,6 +1361,7 @@ class CurveStackViewerWidget(QtWidgets.QWidget):
             if name not in self._checked:
                 return
             visible = (item.checkState(0) != _C.Unchecked)
+            self._checked[name] = [visible] * item.childCount()
             self._bulk_update = True
             try:
                 self._tree.blockSignals(True)
@@ -1364,6 +1373,7 @@ class CurveStackViewerWidget(QtWidgets.QWidget):
             finally:
                 self._bulk_update = False
             self._plot_widget.set_all_visible(name, visible)
+        self.curve_visibility_changed.emit()
 
     def _on_remove(self) -> None:
         sel = self._tree.currentItem()
@@ -1380,3 +1390,4 @@ class CurveStackViewerWidget(QtWidgets.QWidget):
         self._rebuild_tree()
         self._plot_widget.refresh(
             self._datasets, self._checked, preserve_view=True)
+        self.curve_visibility_changed.emit()

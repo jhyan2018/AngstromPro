@@ -22,7 +22,7 @@ from angstrompro.gui.widgets.curve_stack.curve_stack_viewer_widget import (
 from angstrompro.gui.widgets.image_stack_viewer_widget import (
     ImageStackViewerWidget,
 )
-from angstrompro.utils.qt_compat import QtWidgets
+from angstrompro.utils.qt_compat import QtCore, QtWidgets
 
 
 @pytest.fixture(scope="module")
@@ -235,3 +235,106 @@ def test_replacing_live_preview_keeps_visibility_state(qapp) -> None:
     assert viewer._plot_widget._checked is viewer._checked
     assert list(viewer._plot_widget._lines) == [("Live preview", 0)]
     viewer.close()
+
+
+@pytest.fixture
+def preview_module(qapp):
+    from angstrompro.app.app_signals import AppSignals
+    from angstrompro.core.modules.a_module_manager import AModuleManager
+    from angstrompro.core.processes import ProcessRegistry
+    from angstrompro.core.workspaces import WorkspaceManager
+
+    context = SimpleNamespace(
+        config=SimpleNamespace(get_group=lambda group: {},
+                               get=lambda group, key, default=None: default),
+        workspace_manager=WorkspaceManager(), module_manager=AModuleManager(),
+        processes=ProcessRegistry(), signals=AppSignals(), tasks=Mock(),
+    )
+    module = ImageStackViewer(context)
+    shared = context.workspace_manager.create_shared_workspace("Shared")
+    context.workspace_manager.attach_module(module.instance_id, shared.workspace_id)
+    module._main_item = shared.add_item(_stack())
+    yield module
+    module._dispose_module_workspaces()
+    module.close()
+    module.deleteLater()
+    qapp.processEvents()
+
+
+def test_export_checked_preview_curves_to_private_workspace(preview_module):
+    module = preview_module
+    button = module._curve_preview_export
+    assert not button.isEnabled()
+    source = module._main_item.payload
+    preview = build_point_spectra_uds(
+        source, [(1, 2), (3, 4), (0, 0)], name="Live preview")
+    generation = module._curve_preview_generation
+    module._on_curve_preview_result(generation, (preview, "3 point spectra"))
+    viewer = module._curve_preview_viewer
+    group = viewer._tree.topLevelItem(0)
+    group.child(1).setCheckState(0, QtCore.Qt.CheckState.Unchecked)
+    assert not module.private_workspace.list_items()
+    button.click()
+    item, = module.private_workspace.list_items()
+    assert module.shared_workspace.list_items() == [module._main_item]
+    assert item.type_id == "uds"
+    saved = item.payload
+    np.testing.assert_array_equal(saved.data, preview.data[[0, 2]])
+    np.testing.assert_array_equal(saved.axes[0].values, [0, 2])
+    assert saved.axes[0].ticks == {0: "P0", 2: "P2"}
+    assert saved.axes[1].axis_type == AxisType.BIAS
+    assert saved.axes[1].units == "V"
+    assert saved.info == source.info
+    assert saved.info is not preview.info
+    assert not np.shares_memory(saved.data, preview.data)
+
+    group.child(0).setCheckState(0, QtCore.Qt.CheckState.Unchecked)
+    button.click()
+    first, second = module.private_workspace.list_items()
+    assert first.name != second.name
+    np.testing.assert_array_equal(second.payload.data, preview.data[[2]])
+    group.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
+    assert not button.isEnabled()
+    group.setCheckState(0, QtCore.Qt.CheckState.Checked)
+    assert button.isEnabled()
+    module._schedule_curve_preview_update()
+    module._on_curve_preview_result(generation, (preview, "stale"))
+    assert not button.isEnabled()
+    module._export_curve_preview()
+    assert len(module.private_workspace.list_items()) == 2
+
+
+@pytest.mark.parametrize("kind, orientation", [
+    ("points", "layer_vs_distance"),
+    ("line", "layer_vs_distance"),
+    ("line", "distance_vs_layer"),
+    ("circle", "layer_vs_theta"),
+    ("circle", "theta_vs_layer"),
+])
+def test_export_reopens_with_same_curve_axes_and_samples(preview_module, kind, orientation):
+    from angstrompro.gui.widgets.curve_stack.runtime_scene import RuntimeScene
+
+    module = preview_module
+    combo = module._curve_preview_kind
+    combo.setCurrentIndex(combo.findData(kind))
+    source = module._main_item.payload
+    result = _compute_curve_preview(
+        source, kind, [(1, 2), (1, 3)], orientation, "interpolated", 1, 1, 8,
+        display_data=np.abs(source.data - 10))
+    module._on_curve_preview_result(module._curve_preview_generation, result)
+    module._curve_preview_export.click()
+    item, = module.private_workspace.list_items()
+    target = CurveStackViewerWidget()
+    target.set_runtime_scene(RuntimeScene())
+    target.add_dataset(item.name, item.payload)
+    before = module._curve_preview_viewer._plot_widget
+    after = target._plot_widget
+    assert before._ax.get_xlabel() == after._ax.get_xlabel()
+    assert before._ax.get_ylabel() == after._ax.get_ylabel()
+    assert len(before._lines) == len(after._lines) > 0
+    for (_, row), line in before._lines.items():
+        np.testing.assert_array_equal(
+            after._lines[item.name, row].get_xydata(), line.get_xydata())
+    module._curve_preview_viewer.remove_dataset("Live preview")
+    assert not module._curve_preview_export.isEnabled()
+    target.close()

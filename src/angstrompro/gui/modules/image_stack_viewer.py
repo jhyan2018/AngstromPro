@@ -22,7 +22,7 @@ Sync options (View menu):
 on_item_loaded strategy:
   - Double-click workspace item → loads into Primary, stages [item]
   - "Load selected → Reference" button → loads into Reference, stages [primary, reference]
-  - Curve Preview → live point spectra, line cuts, or circle cuts; no workspace output
+  - Curve Preview → live point spectra, line cuts, or circle cuts; export on request
 """
 
 from __future__ import annotations
@@ -245,7 +245,7 @@ class ImageStackViewer(AGuiModule):
     def __init__(self, context: "AppContext", parent=None) -> None:
         self._curve_preview_template_name: str | None = None
         self._curve_preview_generation = 0
-        self._curve_preview_has_data = False
+        self._curve_preview_uds = None
         self._curve_preview_dirty = True
         super().__init__(context, parent)
         self._main_item: WorkspaceItem | None = None
@@ -390,6 +390,15 @@ class ImageStackViewer(AGuiModule):
             "Pick one or more points in Primary.")
         self._curve_preview_status.setWordWrap(True)
         top_row.addWidget(self._curve_preview_status, 1)
+        self._curve_preview_export = QtWidgets.QPushButton("Export to workspace")
+        self._curve_preview_export.setToolTip(
+            "Save the checked curves as one UDS curve stack in this viewer’s "
+            "private workspace, without plot offsets or styling.")
+        self._curve_preview_export.setEnabled(False)
+        self._curve_preview_export.clicked.connect(self._export_curve_preview)
+        self._curve_preview_viewer.curve_visibility_changed.connect(
+            self._update_curve_preview_export)
+        top_row.addWidget(self._curve_preview_export)
         controls_layout.addLayout(top_row)
 
         self._curve_line_controls = QtWidgets.QWidget()
@@ -533,6 +542,8 @@ class ImageStackViewer(AGuiModule):
 
     def _schedule_curve_preview_update(self, *_args) -> None:
         """Debounce point dragging and invalidate any older preview task."""
+        self._curve_preview_uds = None
+        self._curve_preview_export.setEnabled(False)
         self._curve_preview_dirty = True
         self._curve_preview_generation += 1
         group_id = f"{self.instance_id}:curve-preview"
@@ -544,10 +555,10 @@ class ImageStackViewer(AGuiModule):
         self._curve_preview_timer.start()
 
     def _clear_curve_preview(self, message: str) -> None:
-        if self._curve_preview_has_data:
+        self._curve_preview_uds = None
+        if self._curve_preview_viewer.curve_visibility(_CURVE_PREVIEW_DATASET):
             self._curve_preview_viewer.remove_dataset(
                 _CURVE_PREVIEW_DATASET)
-            self._curve_preview_has_data = False
         self._curve_preview_dirty = False
         self._curve_preview_status.setText(message)
 
@@ -622,10 +633,48 @@ class ImageStackViewer(AGuiModule):
         if generation != self._curve_preview_generation or result is None:
             return
         uds, summary = result
+        self._curve_preview_uds = uds
         self._curve_preview_viewer.add_dataset(
             _CURVE_PREVIEW_DATASET, uds)
-        self._curve_preview_has_data = True
         self._curve_preview_status.setText(summary)
+
+    def _update_curve_preview_export(self) -> None:
+        self._curve_preview_export.setEnabled(
+            self._curve_preview_uds is not None and
+            any(self._curve_preview_viewer.curve_visibility(_CURVE_PREVIEW_DATASET)))
+
+    def _export_curve_preview(self) -> None:
+        """Snapshot the displayed rows, retaining the preview's UDS axis order."""
+        import copy
+        import numpy as np
+
+        from angstrompro.core.data.uds_data import UdsDataStru
+
+        preview = self._curve_preview_uds
+        visible = self._curve_preview_viewer.curve_visibility(_CURVE_PREVIEW_DATASET)
+        if preview is None or self._main_item is None or not any(visible):
+            return
+
+        # Boolean indexing makes a copy and keeps even a single curve 2-D.
+        # Leave the sweep axis and physical values in their original units.
+        mask = np.asarray(visible, dtype=bool)
+        rows, sweep = copy.deepcopy(preview.axes)
+        rows.values = rows.values[mask]
+        if rows.ticks and not mask.all():
+            kept = set(rows.values)
+            rows.ticks = {k: v for k, v in rows.ticks.items() if k in kept}
+        stack = UdsDataStru(
+            name=f"{self._main_item.name} — {self._curve_preview_kind.currentText()}",
+            data=preview.data[mask],
+            axes=[rows, sweep],
+            info=copy.deepcopy(preview.info),
+            proc_history=copy.deepcopy(self._main_item.payload.proc_history),
+        )
+        item = self.private_workspace.add_item(payload=stack)
+        self.statusBar().showMessage(
+            f"Exported {stack.data.shape[0]} curve(s) to private workspace: {item.name}",
+            5000,
+        )
 
     def _on_curve_preview_error(self, generation: int, error: str) -> None:
         if generation != self._curve_preview_generation:
