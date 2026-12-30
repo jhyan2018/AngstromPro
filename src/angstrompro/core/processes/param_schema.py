@@ -102,13 +102,14 @@ class AnnotationSpec:
               "interest_region", or a plugin-defined role
     type_id — data type: "point_set" | "region" | "line"
     required — if True, raises ValueError when annotation is missing at run time
-    Normal process execution uses process_inputs[0].annotations[role].
-    Workflows may explicitly bind a different item and role.
+    input_name selects the input item that owns this annotation. An empty
+    name keeps the primary input as owner. Workflows may override the binding.
     """
     name:     str
     role:     str       # built-in or plugin-defined annotation lookup key
     type_id:  str       # "point_set" | "region" | "line"
     required: bool = True
+    input_name: str = ""
 
 
 @dataclass
@@ -256,6 +257,12 @@ class ProcessSchema:
         self._outputs:     list[OutputSpec]     = outputs or []
         self._params:      list[ParameterSpec]  = params or []
         self._annotations: list[AnnotationSpec] = annotations or []
+        input_names = {spec.name for spec in self._inputs}
+        for spec in self._annotations:
+            if spec.input_name and spec.input_name not in input_names:
+                raise ValueError(
+                    f"Annotation {spec.name!r} refers to unknown input {spec.input_name!r}."
+                )
         self._annotation_outputs = annotation_outputs or []
         self._metric_outputs = metric_outputs or []
         self._value_outputs = value_outputs or []

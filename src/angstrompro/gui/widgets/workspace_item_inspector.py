@@ -74,6 +74,10 @@ class WorkspaceItemInspector(QtWidgets.QWidget):
         self._tree.setColumnCount(2)
         self._tree.setHeaderLabels(["Attribute", "Value"])
         self._tree.header().setStretchLastSection(True)
+        # Leave room for nested annotation roles while keeping the divider draggable.
+        self._tree.setIndentation(14)
+        self._tree.setColumnWidth(0, 4 * self._tree.indentation()
+                                  + 21 * self._tree.fontMetrics().averageCharWidth())
         self._tree.setAlternatingRowColors(True)
         self._tree.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
         self._tree.itemDoubleClicked.connect(self._on_tree_double_clicked)
@@ -173,6 +177,9 @@ class WorkspaceItemInspector(QtWidgets.QWidget):
             value = str(node.get("value", ""))
             item = QtWidgets.QTreeWidgetItem(parent, [label, value])
 
+        # Deep labels and subpixel coordinates can be clipped in a narrow dock.
+        item.setToolTip(0, label)
+        item.setToolTip(1, item.text(1))
         return item, has_array
 
     # ------------------------------------------------------------------

@@ -39,10 +39,11 @@ class ScaleWidget(QtWidgets.QWidget):
         self.zoom_out_factor = 0.6
         self.zoom_in_factor  = 0.6
         self.data_scale_fixed = False
+        self.data_scale_initialized = False
 
         self.data_sigma_factor         = 4.5
         self.data_sigma_factor_default = 4.5
-        self.data = 0
+        self.data = np.array([], dtype=float)
 
         self.indicator_upper_value = 0.0
         self.indicator_lower_value = 0.0
@@ -289,7 +290,7 @@ class ScaleWidget(QtWidgets.QWidget):
         self.data_max = np.max(self.data)
         self.data_min = np.min(self.data)
 
-        if not self.data_scale_fixed:
+        if not self.data_scale_fixed or not self.data_scale_initialized:
             self.data_suffix = suffix
             if auto_scale_mode is not None:
                 self.ui_pb_sigma.setChecked(auto_scale_mode == 'sigma')
@@ -310,7 +311,9 @@ class ScaleWidget(QtWidgets.QWidget):
         self.data_sigma_factor_default = sigma_default
         self.data_sigma_factor         = sigma_default
         self.ui_le_data_sigma_factor.setSNText(str(sigma_default))
-        if self.ui_pb_sigma.isChecked() and hasattr(self.data, '__len__') and len(self.data) > 0:
+        if (self.ui_pb_sigma.isChecked()
+                and not self.data_scale_fixed
+                and hasattr(self.data, '__len__') and len(self.data) > 0):
             self.AutoScale()
             self.scaleChanged.emit()
 
@@ -333,18 +336,31 @@ class ScaleWidget(QtWidgets.QWidget):
             self.auto_scale_fft_factor = fft_auto_scale_factor
             if (self.data_suffix == 'SUFFIX_FFT'
                     and not self.ui_pb_sigma.isChecked()
+                    and not self.data_scale_fixed
                     and hasattr(self.data, '__len__') and len(self.data) > 0):
                 self.AutoScale()
                 self.scaleChanged.emit()
 
     def setDataScaleFixed(self, data_scale_fixed):
-        self.data_scale_fixed = data_scale_fixed
+        was_fixed = self.data_scale_fixed
+        self.data_scale_fixed = bool(data_scale_fixed)
+        if (was_fixed and not self.data_scale_fixed
+                and self.data_scale_initialized
+                and hasattr(self.data, '__len__') and len(self.data) > 0):
+            self.AutoScale()
+            self.scaleChanged.emit()
+
+    def resetDataScale(self):
+        """Allow the next dataset or representation to initialise its range."""
+        self.data_scale_initialized = False
 
     # ------------------------------------------------------------------
     # Internal
     # ------------------------------------------------------------------
 
     def AutoScale(self):
+        if np.asarray(self.data).size == 0:
+            return
         if self.auto_scale_strategy == 'ASS_MAX_MIN':
             std  = np.std(self.data)
             mean = np.mean(self.data)
@@ -361,6 +377,7 @@ class ScaleWidget(QtWidgets.QWidget):
         self.data_upper_value = self.data_upper_limit
         self.setSlierPosition()
         self.setIndicators(self.data_lower_value, self.data_upper_value)
+        self.data_scale_initialized = True
 
     def dataValueChanged(self):
         self.setSlierPosition()

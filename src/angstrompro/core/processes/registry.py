@@ -421,7 +421,7 @@ class ProcessRegistry:
         steps = [
             ("spectral.normalize_2d", {"data": uds}, {"method": "minmax"}, None),
             ("spectral.fft",       {},            {"shift": True},       None),
-            ("spatial.register_2d",   {},            {"ratio": 2.0},        {"register_points": ann}),
+            ("spatial.register_2d",   {"source": src, "reference": ref}, {}, annotations),
         ]
 
         Each step is a 4-tuple: (process_name, inputs, params, annotations).

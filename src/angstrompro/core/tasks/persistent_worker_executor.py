@@ -37,7 +37,13 @@ class _PersistentWorker(QtCore.QObject):
             else:
                 self.result.emit(result)
         except Exception:
-            self.error.emit(traceback.format_exc())
+            # Keep the persistent backend consistent with pooled tasks: a set
+            # token means cooperative cancellation, even if the worker exits
+            # through a subsystem-specific exception.
+            if self.cancel_token is not None and self.cancel_token.is_cancelled():
+                self.cancelled.emit()
+            else:
+                self.error.emit(traceback.format_exc())
 
 
 class PersistentWorkerExecutor(QtCore.QObject):

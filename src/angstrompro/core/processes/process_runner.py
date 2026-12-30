@@ -65,7 +65,7 @@ class ProcessRunner:
         inputs = self._build_inputs(entry, input_items)
         merged = {**entry.schema.defaults(), **(params or {})}
 
-        # Resolve annotations from the primary input item
+        # Resolve annotations on their declared inputs before submitting.
         resolved_annotations = self._build_annotations(entry, input_items)
 
         log.debug(
@@ -102,7 +102,7 @@ class ProcessRunner:
         steps = [
             ("spectral.normalize_2d", [item],  {"method": "minmax"}),
             ("spectral.fft",       [],      {"shift": True}),
-            ("spatial.register_2d",   [item],  {"ratio": 2.0}),
+            ("spatial.register_2d",   [source_item, reference_item],  {}),
         ]
 
         Steps with an empty item list receive the previous result as
@@ -162,18 +162,20 @@ class ProcessRunner:
 
     @staticmethod
     def _build_annotations(entry, items: list[WorkspaceItem]) -> dict:
-        """Resolve annotation inputs from the primary WorkspaceItem."""
+        """Read each role from its declared input, defaulting to the primary item."""
         ann_specs = getattr(entry.schema, 'annotations', [])
         if not ann_specs or not items:
             return {}
-        primary_item = items[0]
+        owners = {port.name: item for port, item in zip(entry.schema.inputs, items)}
         resolved: dict = {}
         for spec in ann_specs:
-            ann = primary_item.annotations.get(spec.role)
+            owner = owners.get(spec.input_name) if spec.input_name else items[0]
+            ann = owner.annotations.get(spec.role) if owner is not None else None
             if ann is None and spec.required:
+                name = owner.name if owner is not None else spec.input_name
                 raise ValueError(
                     f"Process '{entry.name}' requires annotation '{spec.role}' "
-                    f"on item '{primary_item.name}' but none is set."
+                    f"on item '{name}' but none is set."
                 )
             resolved[spec.name] = ann
         return resolved

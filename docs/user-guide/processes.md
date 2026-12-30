@@ -151,6 +151,35 @@ Blackman, or Blackman–Harris tapering; optional normalization divides by the
 number of points. The output remains complex so the Curve Stack Viewer can
 switch between its real, imaginary, magnitude, and phase components.
 
+**FFT Annular Filter 2D** isolates or removes a complete circular pocket around
+Γ. In the Reference FFT, pick at least two points and choose **Points → Set
+Filter Points from Reference**. The first two points define the annulus: their
+distances from Γ are sorted into the inner and outer radii, so their click order
+does not matter; any additional filter points are ignored. **Action** selects
+**Isolate** or **Notch out**. **Edge softness** applies a raised-cosine transition
+at both boundaries; zero produces a hard mask. Compatible uniform spatial axes
+are used to form a physically circular reciprocal-space mask, including when
+row and column sampling differ. The process falls back to FFT-pixel distance
+when those axes are unavailable or have incompatible units. The result is a
+real-space stack; run **FFT 2D** on it to inspect the filtered reciprocal map.
+
+**Mirror Symmetrize 2D** averages every image layer with its reflection about a
+user-defined mirror axis. **Mirror-axis angle** is measured counter-clockwise
+from the displayed horizontal (+x) direction and accepts fractional degrees.
+For FFT data, reflection is centred on the stored *q* = 0 position, including
+the shifted zero-frequency pixel of an even-sized FFT. **Apply |·| first**
+creates an FFT magnitude before averaging; disable it to retain signed or
+complex values. Reflections at arbitrary angles do not cover every corner of a
+square array, so pixels without a corresponding reflected sample retain their
+original values rather than being averaged with zero. Applying this process
+after **N-fold Symmetrize 2D** combines mirror and rotational averaging.
+
+**Flip Rows 2D (Up/Down)** reverses axis 1, the row dimension, independently
+for every image layer. Visually, this reflects the image across the displayed
+horizontal (+x) axis. The output remains on the original coordinate grid, so
+the row and column axis arrays are retained rather than reversed. This is a
+direct flip, not an average with the original image.
+
 **Gap Map 2D** returns two items. The `_gm` item contains the fitted peak
 energy, and `_R2` is the R² fit-quality map: values near 1 indicate that the
 selected polynomial describes the spectrum well. Empty, non-finite, or

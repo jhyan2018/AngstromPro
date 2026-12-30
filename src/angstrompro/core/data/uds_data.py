@@ -181,6 +181,30 @@ class Axis:
     # used for band structure high-symmetry points, phase labels, etc.
 
 
+def _history_annotations(annotations: dict) -> dict:
+    """Expose the input snapshots as text so the array editor cannot change them."""
+    roles = []
+    for role, record in annotations.items():
+        if not isinstance(record, dict):
+            roles.append({"kind": "value", "label": role, "value": str(record)})
+            continue
+        kind = record.get("type", "")
+        coords = record.get("coords")
+        if kind == "point_set" and isinstance(coords, (list, tuple)):
+            unit = "point" if len(coords) == 1 else "points"
+            summary = f"{len(coords)} {unit} [row, column]"
+            fields = ((f"[{i}]", point) for i, point in enumerate(coords))
+        else:
+            summary = "line [row, column]" if kind == "line" else kind
+            fields = ((key, value) for key, value in record.items() if key != "type")
+        roles.append({
+            "kind": "group", "label": role, "summary": summary,
+            "children": [{"kind": "value", "label": key, "value": str(value)}
+                         for key, value in fields],
+        })
+    return {"kind": "group", "label": "annotations",
+            "summary": f"{len(roles)} recorded", "children": roles}
+
 
 @dataclass
 class UdsDataStru(WorkspaceData):
@@ -288,6 +312,8 @@ class UdsDataStru(WorkspaceData):
             if rec.input_item_names:
                 ch.append({"kind": "value", "label": "inputs",
                            "value": ", ".join(rec.input_item_names)})
+            if rec.annotations:
+                ch.append(_history_annotations(rec.annotations))
             ph_children.append({"kind": "group", "label": f"[{i}]",
                                  "summary": rec.step, "children": ch})
         nodes.append({"kind": "group", "label": "proc_history",

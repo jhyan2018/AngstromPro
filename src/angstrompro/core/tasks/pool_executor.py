@@ -39,7 +39,13 @@ class _Runnable(QtCore.QRunnable):
             else:
                 self.signals.result.emit(result)
         except Exception:
-            self.signals.error.emit(traceback.format_exc())
+            # Cooperative numerical code may stop promptly by raising its own
+            # private cancellation exception.  The token, rather than the
+            # exception class, is the task-system cancellation contract.
+            if self.cancel_token is not None and self.cancel_token.is_cancelled():
+                self.signals.cancelled.emit()
+            else:
+                self.signals.error.emit(traceback.format_exc())
 
 
 class PoolExecutor(QtCore.QObject):

@@ -152,6 +152,32 @@ shifted reciprocal-frequency axis. Choose no window or Hann, Hamming, Tukey,
 Blackman, or Blackman–Harris tapering; optional normalization divides by the
 number of points. The output remains complex so the Curve Stack Viewer can
 switch between its real, imaginary, magnitude, and phase components.</p>
+<p><strong>FFT Annular Filter 2D</strong> isolates or removes a complete circular pocket around
+Γ. In the Reference FFT, pick at least two points and choose <strong>Points → Set
+Filter Points from Reference</strong>. The first two points define the annulus: their
+distances from Γ are sorted into the inner and outer radii, so their click order
+does not matter; any additional filter points are ignored. <strong>Action</strong> selects
+<strong>Isolate</strong> or <strong>Notch out</strong>. <strong>Edge softness</strong> applies a raised-cosine transition
+at both boundaries; zero produces a hard mask. Compatible uniform spatial axes
+are used to form a physically circular reciprocal-space mask, including when
+row and column sampling differ. The process falls back to FFT-pixel distance
+when those axes are unavailable or have incompatible units. The result is a
+real-space stack; run <strong>FFT 2D</strong> on it to inspect the filtered reciprocal map.</p>
+<p><strong>Mirror Symmetrize 2D</strong> averages every image layer with its reflection about a
+user-defined mirror axis. <strong>Mirror-axis angle</strong> is measured counter-clockwise
+from the displayed horizontal (+x) direction and accepts fractional degrees.
+For FFT data, reflection is centred on the stored <em>q</em> = 0 position, including
+the shifted zero-frequency pixel of an even-sized FFT. <strong>Apply |·| first</strong>
+creates an FFT magnitude before averaging; disable it to retain signed or
+complex values. Reflections at arbitrary angles do not cover every corner of a
+square array, so pixels without a corresponding reflected sample retain their
+original values rather than being averaged with zero. Applying this process
+after <strong>N-fold Symmetrize 2D</strong> combines mirror and rotational averaging.</p>
+<p><strong>Flip Rows 2D (Up/Down)</strong> reverses axis 1, the row dimension, independently
+for every image layer. Visually, this reflects the image across the displayed
+horizontal (+x) axis. The output remains on the original coordinate grid, so
+the row and column axis arrays are retained rather than reversed. This is a
+direct flip, not an average with the original image.</p>
 <p><strong>Gap Map 2D</strong> returns two items. The <code>_gm</code> item contains the fitted peak
 energy, and <code>_R2</code> is the R² fit-quality map: values near 1 indicate that the
 selected polynomial describes the spectrum well. Empty, non-finite, or

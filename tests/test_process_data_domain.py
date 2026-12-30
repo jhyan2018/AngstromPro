@@ -69,6 +69,37 @@ def _items():
     )
 
 
+def test_named_annotation_owner_tracks_the_selected_input(qapp):
+    from angstrompro.core.processes import ProcessRunner
+
+    primary, empty, annotated = _items()
+    primary.annotations["bragg_peaks"] = PointSetData(np.array([[1, 1]]))
+    schema = ProcessSchema(
+        inputs=[InputSpec("primary", "uds"), InputSpec("other", "uds")],
+        annotations=[
+            AnnotationSpec("first", "bragg_peaks", "point_set"),
+            AnnotationSpec("second", "bragg_peaks", "point_set", input_name="other"),
+        ],
+    )
+    entry = SimpleNamespace(name="test.owners", label="Owners", description="", schema=schema)
+    dialog = ProcessParamDialog(
+        entry, SimpleNamespace(param_history=_NoHistory()),
+        input_items=[primary, empty], workspace_items=[primary, empty, annotated],
+    )
+    try:
+        assert not dialog._btn_run.isEnabled()
+        with pytest.raises(ValueError, match=empty.name):
+            ProcessRunner._build_annotations(entry, dialog.input_items())
+        other = dialog._input_combos["other"]
+        other.setCurrentIndex(other.findText(annotated.name))
+        assert dialog._btn_run.isEnabled()
+        annotations = ProcessRunner._build_annotations(entry, dialog.input_items())
+        assert annotations["first"] is primary.annotations["bragg_peaks"]
+        assert annotations["second"] is annotated.annotations["bragg_peaks"]
+    finally:
+        dialog.close()
+
+
 def test_domain_selection_preserves_primary_for_unspecified_processes() -> None:
     real, fft, _ = _items()
     selected = select_compatible_input_items(

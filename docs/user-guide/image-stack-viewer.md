@@ -104,7 +104,10 @@ check the actual array.
 5. Use the same **Type**, colormap, and numerical colour limits for a fair
    amplitude comparison. Independently auto-scaled images can conceal
    differences in signal range.
-6. For datasets on matching grids, **File → Preferences… → Sync → Sync FOV
+6. To retain those limits while changing layers, enable **Lock Primary color
+   scale** and/or **Lock Reference color scale** under **File → Preferences… →
+   Scale**. Each option freezes both limits for its panel.
+7. For datasets on matching grids, **File → Preferences… → Sync → Sync FOV
    zoom** can help
    inspect the same region. Keep **Sync pick points** off when independent
    landmark positions must be selected.
@@ -247,7 +250,10 @@ Open **File → Preferences…** from this module to configure:
 - **Sync:** independently synchronise layer, picked points, live cursor, and
   field-of-view pan/zoom from Primary to Reference.
 - **Scale:** set histogram sigma scaling, FFT upper scaling, scale-button zoom,
-  and canvas wheel sensitivity.
+  canvas wheel sensitivity, and independent Primary/Reference color-scale
+  locks. A lock keeps both numerical limits fixed while layers change. Loading
+  another dataset or selecting another data representation initializes a new
+  range before subsequent layer changes are locked.
 - **Canvas:** limit canvas size and configure the optional bias-value overlay.
 - **Curve preview:** select a scene template created by Curve Stack Viewer.
   The template is loaded once when this Image Stack Viewer instance is created

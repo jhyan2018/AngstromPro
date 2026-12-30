@@ -218,6 +218,12 @@ the Inspector with:</p>
 <li>NumPy array shape, data type, and values</li>
 <li>Scientific axes and their semantic axis types</li>
 </ul>
+<p>For a UDS result, expand <code>proc_history</code>, then a step and its <code>annotations</code>
+group. Each role shows the points, region bounds, or line endpoints used
+by that step. Coordinates follow <code>[row, column]</code> order. Hover over a
+clipped value to read it in full. These read-only records stay with the
+result even if the original item's annotations change. Steps that used
+no annotations omit this group.</p>
 <p>The Inspector is generic. Each runtime payload describes its own fields, so a
 new plugin data type can become inspectable without adding a new Inspector
 widget.</p>
